@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiplayer Kawadi Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .game-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+        
+        .game-info {
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            color: #666;
+        }
+        
+        #gameCanvas {
+            border: 3px solid #333;
+            border-radius: 10px;
+            cursor: pointer;
+            background: #f0f0f0;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .reset-btn {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .reset-btn:hover {
+            background: #c0392b;
+        }
+        
+        .throw-btn {
+            background: #27ae60;
+            color: white;
+        }
+        
+        .throw-btn:hover {
+            background: #229954;
+        }
+        
+        .status {
+            margin-top: 15px;
+            font-size: 1.1em;
+            font-weight: bold;
+            min-height: 25px;
+        }
+        
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+        
+        .player {
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        
+        .player1 {
+            background: #3498db;
+            color: white;
+        }
+        
+        .player2 {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        .current-player {
+            box-shadow: 0 0 15px rgba(0,0,0,0.3);
+            transform: scale(1.05);
+        }
+        
+        .instructions {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            text-align: left;
+            max-width: 600px;
+        }
+        
+        .instructions h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        
+        .instructions ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin: 5px 0;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🏆 Multiplayer Kawadi 🏆</h1>
+        
+        <div class="game-info">
+            <p>Traditional Indian board game - Get all 4 pieces to the goal first!</p>
+        </div>
+        
+        <div class="player-info">
+            <div class="player player1" id="player1Info">
+                Player 1 (Blue)
+            </div>
+            <div class="player player2" id="player2Info">
+                Player 2 (Red)
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas" width="480" height="480"></canvas>
+        
+        <div class="status" id="gameStatus">
+            Waiting for players to join...
+        </div>
+        
+        <div class="controls">
+            <button class="reset-btn" id="resetBtn">New Game</button>
+            <button class="throw-btn" id="throwBtn" style="display: none;">Throw Shells</button>
+        </div>
+        
+        <div class="instructions">
+            <h3>How to Play Kawadi:</h3>
+            <ul>
+                <li><strong>Objective:</strong> Get all 4 of your pieces to the central goal (G) first!</li>
+                <li><strong>Starting:</strong> Each player has 4 pieces in their home tile (H)</li>
+                <li><strong>Throwing Shells:</strong> Click "Throw Shells" to roll 4 shells (0 or 1 each)</li>
+                <li><strong>Moving Pieces:</strong> Click on your highlighted pieces to move them</li>
+                <li><strong>Board Path:</strong> Move around the outer perimeter, then inner perimeter to goal</li>
+                <li><strong>Cutting:</strong> Land on opponent pieces to send them back home and earn extra throws!</li>
+                <li><strong>Safe Zones:</strong> Green tiles (S) protect your pieces from being cut</li>
+                <li><strong>Special Rules:</strong> Rolling 4 or 8 gives you an extra throw</li>
+                <li><strong>Winning:</strong> First player to get all 4 pieces to the goal wins!</li>
+                <li><strong>Multiplayer:</strong> Share the session URL or scan the QR code to invite other players</li>
+            </ul>
+            
+            <h4>Game Controls:</h4>
+            <ul>
+                <li><strong>Throw Shells Button:</strong> Appears when it's your turn to throw</li>
+                <li><strong>Click Pieces:</strong> Click on gold-highlighted pieces to move them</li>
+                <li><strong>New Game:</strong> Start a fresh game (requires 2+ players)</li>
+            </ul>
+            
+            <h4>Visual Indicators:</h4>
+            <ul>
+                <li><strong>H</strong> = Home tile (starting position)</li>
+                <li><strong>S</strong> = Safe zone (protected from cutting)</li>
+                <li><strong>G</strong> = Goal (destination to win)</li>
+                <li><strong>Gold Border</strong> = Valid pieces you can move</li>
+                <li><strong>Numbers</strong> = Piece identification</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@multisynq/client@1.1.0/bundled/multisynq-client.min.js"></script>
+    
+    <!-- Load constants first -->
+    <script src="constants.js"></script>
+    
+    <!-- Load all models -->
+    <script src="models/KawadiShell.js"></script>
+    <script src="models/KawadiTile.js"></script>
+    <script src="models/KawadiPiece.js"></script>
+    <script src="models/KawadiPlayer.js"></script>
+    <script src="models/KawadiGame.js"></script>
+    
+    <!-- Load all views -->
+    <script src="views/KawadiView.js"></script>
+    
+    <!-- Start the game -->
+    <script src="main.js"></script>
+</body>
+</html>
