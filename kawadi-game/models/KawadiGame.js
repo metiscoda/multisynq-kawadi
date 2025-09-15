@@ -17,6 +17,9 @@ class KawadiGame extends Multisynq.Model {
 
         this.beWellKnownAs("gameRoot");
 
+        // Create lobby relay for reporting to lobby session
+        LobbyRelayModel.create();
+
         // Initialize board
         this.initializeBoard();
         
@@ -220,6 +223,11 @@ class KawadiGame extends Multisynq.Model {
         }
 
         this.publish("game", "playerJoined", { viewId, teamColor });
+
+        // Auto-start game when we have 2 or more players
+        if (this.players.size >= 2 && !this.gameStarted) {
+            this.startGame();
+        }
     }
 
     playerLeft(viewId) {

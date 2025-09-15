@@ -158,11 +158,10 @@
         <canvas id="gameCanvas" width="480" height="480"></canvas>
         
         <div class="status" id="gameStatus">
-            Waiting for players to join...
+            Waiting for another player to join...
         </div>
         
         <div class="controls">
-            <button class="reset-btn" id="resetBtn">New Game</button>
             <button class="throw-btn" id="throwBtn" style="display: none;">Throw Shells</button>
         </div>
         
@@ -185,7 +184,7 @@
             <ul>
                 <li><strong>Throw Shells Button:</strong> Appears when it's your turn to throw</li>
                 <li><strong>Click Pieces:</strong> Click on gold-highlighted pieces to move them</li>
-                <li><strong>New Game:</strong> Start a fresh game (requires 2+ players)</li>
+                <li><strong>Auto-Start:</strong> Game starts automatically when 2 players join</li>
             </ul>
             
             <h4>Visual Indicators:</h4>
@@ -214,7 +213,132 @@
     <!-- Load all views -->
     <script src="views/KawadiView.js"></script>
     
-    <!-- Start the game -->
-    <script src="main.js"></script>
+    <script>
+        // LobbyRelayModel for reporting to lobby session
+        class LobbyRelayModel extends Multisynq.Model {
+            init() {
+                super.init();
+                this.beWellKnownAs("lobbyRelay");
+                this.views = new Map();
+                this.relayViewId = "";
+                this.subscribe(this.sessionId, "view-join", this.viewJoined);
+                this.subscribe(this.sessionId, "view-exit", this.viewExited);
+            }
+
+            viewJoined({viewId, location}) {
+                this.views.set(viewId, { location });
+                this.viewsChanged();
+            }
+
+            viewExited({viewId}) {
+                this.views.delete(viewId);
+                this.viewsChanged();
+            }
+
+            viewsChanged() {
+                if (!this.views.has(this.relayViewId)) {
+                    this.relayViewId = this.views.keys().next().value;
+                    console.log("LobbyRelayModel", this.now(), "relay is now", this.relayViewId);
+                    this.publish(this.id, "relay-changed", this.relayViewId);
+                }
+            }
+        }
+        LobbyRelayModel.register("LobbyRelayModel");
+
+        // LobbyRelayView for reporting to lobby session
+        class LobbyRelayView extends Multisynq.View {
+            constructor(model) {
+                super(model);
+                console.log("LobbyRelayView", this.viewId, "created");
+                this.model = model;
+                window.addEventListener("message", this);
+                this.subscribe(model.id, "relay-changed", this.relayChanged);
+                this.relayChanged(this.model.relayViewId);
+            }
+
+            relayChanged(viewId) {
+                console.log(`LobbyRelayView ${this.viewId}: relay is now ${viewId} ${this.viewId === viewId ? "(me)" : "(not me)"}`);
+                clearInterval(this.lobbyInterval);
+                if (viewId === this.viewId) {
+                    this.reportToLobby();
+                    this.lobbyInterval = setInterval(() => this.reportToLobby(), 2000);
+                }
+            }
+
+            detach() {
+                clearInterval(this.lobbyInterval);
+                window.removeEventListener("message", this);
+                super.detach();
+                console.log(`LobbyRelayView ${this.viewId}: detached`);
+            }
+
+            reportToLobby() {
+                let description = `${this.model.views.size} player${this.model.views.size === 1 ? "" : "s"}`;
+                const locations = new Map();
+                let unknown = false;
+                for (const [viewId, { location }] of this.model.views) {
+                    if (location?.country) {
+                        let label = location.country;
+                        if (location.region) label = location.region + ", " + label;
+                        if (location.city) label = location.city.name + " (" + label + ")";
+                        locations.set(label, (locations.get(label) || 0) + 1);
+                    } else {
+                        unknown = true;
+                    }
+                }
+                if (locations.size > 0) {
+                    let sorted = [...locations].sort((a, b) => b[1] - a[1]);
+                    if (sorted.length > 3) {
+                        sorted = sorted.slice(0, 3);
+                        unknown = true;
+                    }
+                    description += ` from ${sorted.map(([location]) => location).join(", ")}`;
+                    if (unknown) description += " and elsewhere";
+                }
+
+                const details = {
+                    users: this.model.views.size,
+                    description,
+                };
+
+                window.parent.postMessage({type: "multisynq-lobby", name: this.session.name, details}, "*");
+                console.log(`LobbyRelayView ${this.viewId}: sending multisynq-lobby`, this.session.name, details);
+            }
+        }
+
+        // Function to join session from lobby
+        function joinSessionFromLobby() {
+            let url = new URL(window.location.href);
+            let sessionName = url.searchParams.get("session");
+            let inIframe = window.parent !== window;
+
+            url.pathname = url.pathname.replace(/[^/]*$/, "index.html");
+
+            // redirect to lobby if not in iframe or session
+            if (!inIframe || !sessionName) {
+                window.location.href = url.href;
+                return;
+            }
+
+            // separate sessions by URL
+            Multisynq.Constants.LobbyUrl = url.origin + url.pathname;
+
+            // we don't show QR code here because the lobby shows it
+
+            Multisynq.Session.join({
+                apiKey: "2gnolfbXhI9CjCtXbf47NBjNxSPgQVT6qFMq7AdG1l", 
+                appId: "com.metiscoda.multisynq.kawadi",
+                name: sessionName,
+                password: "none",
+                viewData: {}, // need to pass viewData so location gets passed into view-join
+                location: true,
+                model: KawadiGame,
+                view: KawadiView,
+            });
+        }
+
+        // Start the game
+        joinSessionFromLobby();
+    </script>
 </body>
 </html>

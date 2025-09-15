@@ -21,6 +21,9 @@ class KawadiView extends Multisynq.View {
         this.subscribe("game", "pieceInSafeZone", this.onPieceInSafeZone);
         this.subscribe("game", "pieceReachedGoal", this.onPieceReachedGoal);
         
+        // Create lobby relay view
+        this.lobbyRelay = new LobbyRelayView(this.wellKnownModel("lobbyRelay"));
+        
         this.update();
     }
 
@@ -31,11 +34,6 @@ class KawadiView extends Multisynq.View {
             const x = e.clientX - rect.left;
             const y = e.clientY - rect.top;
             this.handleCanvasClick(x, y);
-        });
-
-        // Reset button
-        document.getElementById('resetBtn').addEventListener('click', () => {
-            this.publish("game", "startGame");
         });
 
         // Throw shells button
@@ -85,6 +83,14 @@ class KawadiView extends Multisynq.View {
             this.viewId = viewId;
             this.myPlayer = this.model.players.get(viewId);
         }
+        
+        const playerCount = this.model.players.size;
+        if (playerCount === 1) {
+            document.getElementById('gameStatus').textContent = 'Waiting for another player to join...';
+        } else if (playerCount === 2) {
+            document.getElementById('gameStatus').textContent = 'Game will start automatically!';
+        }
+        
         this.updatePlayerInfo();
     }
 
@@ -324,5 +330,11 @@ class KawadiView extends Multisynq.View {
             this.ctx.textAlign = 'left';
             this.ctx.fillText(`Throws: ${this.model.currentThrows.join(', ')}`, 10, 30);
         }
+    }
+
+    detach() {
+        this.lobbyRelay.detach();
+        this.lobbyRelay = null;
+        super.detach();
     }
 }
